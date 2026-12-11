@@ -1,0 +1,30 @@
+# Mapeamento manual de criativos — autoritativo sobre o JEV.
+#
+# Chaves aceitas: creative_id, ad_id ou nome exato do anúncio.
+# Valores podem ser a chave da taxonomia (snake_case) ou o rótulo exibido.
+# Preencha apenas o que você já sabe; o JEV completa o restante.
+#
+# `tema` é a categoria do suplemento anunciado (produto dominante no título,
+# corpo e CTA; combo/kit → produto dominante; sem produto → outro):
+# whey_proteina, creatina, pre_treino, omega3, vitaminas_minerais,
+# emagrecimento_termogenico, ganho_massa_hipercalorico, recuperacao,
+# saude_bem_estar, outro.
+#
+# Exemplo (descomente e adapte):
+#
+# criativos:
+#   "120210000000000001":
+#     formato: noticia_urgente
+#     angulo_cash: whistleblower
+#     tipo_hook: pergunta
+#     tema: emagrecimento_termogenico
+#     conceito: "Escândalo do setor exposto em tom de urgência"
+#     hook_verbal: "Você sabia que estão escondendo isso de você?"
+#
+#   "Depoimento — Cliente real":
+#     formato: depoimento
+#     angulo_cash: prova_social
+#     tipo_hook: storytelling
+#     tema: whey_proteina
+
+criativos: {}

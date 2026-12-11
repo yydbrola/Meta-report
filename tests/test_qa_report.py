@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""QA visual do relatório HTML do pytest (executado na fase 2 do run_tests.py).
+"""QA visual do relatório HTML do pytest (executado na fase 3 do run_tests.py).
 
 O relatório `output/qa/report.html` (gerado na fase 1) é aberto no Chromium
 headless via pytest-playwright; o teste confere a estrutura do resumo e

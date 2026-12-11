@@ -1,223 +1,231 @@
-# Configuração do pipeline de curadoria de notícias internacionais (Visão Global)
+# Pipeline de relatórios periódicos de performance — Meta Ads
+#
+# Credenciais NUNCA ficam aqui:
+#   META_ACCESS_TOKEN     token da Graph API (System User ou usuário com acesso à conta)
+#   OPENROUTER_API_KEY    opcional; só necessário para o JEV classificar criativos
+#   EMAIL_DESTINO         alternativa a email.destino
+#
+# O snapshot bruto de cada período é imutável em data/snapshots/{desde}_{ate}/.
 
-user_agent: "VisaoGlobalPipeline/1.0 (uso editorial local; robots respeitado)"
+meta:
+  api_version: "v23.0"
+  base_url: "https://graph.facebook.com"
+  conta_id: "act_331000573634544"          # conta de teste (Yvens Yan)
+  conta_nome: "Yvens Yan"
+  moeda: "BRL"
+  moeda_simbolo: "R$"
+  janela_atribuicao: "7 dias após clique / 1 dia após visualização"
+  auth: "bearer"                     # bearer | param (param envia access_token na query)
+  token_env: "META_ACCESS_TOKEN"
+  timeout_seg: 30
+  max_tentativas: 5
+  backoff_base_seg: 1.0
+  backoff_max_seg: 60.0
+  limite_pagina: 100
+  coletar_serie_diaria: true
+  # Uma ação "resultado" por anúncio: vence o primeiro tipo presente nesta ordem.
+  resultado_acoes:
+    - "offsite_conversion.fb_pixel_purchase"
+    - "purchase"
+    - "omni_purchase"
+    - "lead"
+    - "complete_registration"
+    - "onsite_conversion.lead_grouped"
+  valor_acoes:
+    - "offsite_conversion.fb_pixel_purchase"
+    - "purchase"
+    - "omni_purchase"
 
-# Endpoint base parametrizado para facilitar migração futura de provedor
-# (JEV usa <base>/alpha/decisions; chat usa <base>/v1/chat/completions)
-# Migre alterando este valor apenas.
+periodo:
+  dias: 7
+  fuso: "America/Sao_Paulo"
+  incluir_dia_atual: false           # relatório usa o último dia completo
+
+snapshots:
+  dir: "data/snapshots"
+
 openrouter:
+  # JEV usa <endpoint_base>/alpha/decisions.
   endpoint_base: "https://openrouter.ai/api"
 
 jev:
-  modelo: "typesafe/jev-1.13"
   tentativas: 5
   backoff_base_seg: 1.0
   backoff_max_seg: 30.0
 
-sumario:
+classificacao_criativo:
   ativo: true
-  # política: apenas modelos gratuitos (decisão do usuário, 22/10/2026).
-  # minimax/minimax-m3.1-flash:free foi aposentado pelo OpenRouter em 22/10/2026.
-  modelo: "nvidia/nemotron-3-ultra-550b-a55b:free"
-  tentativas: 5
-  max_caracteres_texto_base: 80
+  modelo: "typesafe/jev-1.13"
+  taxonomia_versao: 1
+  cache: "data/cache_criativos.json"
+  # Mapeamento manual é autoritativo para qualquer tag preenchida (formato,
+  # ângulo, hook, tema, conceito). O JEV só preenche o que estiver faltando.
+  mapeamento: "criativos.yaml"
+  perguntas:
+    formato:
+      instrucoes: >
+        Classifique o formato principal do anúncio a partir do título, texto e
+        CTA. Escolha a estrutura narrativa dominante, não o tema.
+      opcoes:
+        nos_contra_eles:
+          rotulo: "Nós contra eles"
+          criterio: "The ad frames the brand, team or customer against a common enemy, rival, institution or 'them' group. Conflict/opposition is the organizing structure."
+        avaliacao_zero_estrelas:
+          rotulo: "Avaliação 0 estrelas"
+          criterio: "The ad is built around a review, rating, grade, zero-star evaluation, or criticism of a product/service/category. Review framing is central."
+        resposta_story:
+          rotulo: "Resposta a story"
+          criterio: "The ad replies to a direct message, story, comment, question or DM, often using a screenshot or conversational reply format."
+        noticia_urgente:
+          rotulo: "Notícia urgente"
+          criterio: "Breaking-news or urgent-alert framing: 'urgente', 'agora', 'última hora', news bulletin, or a timely announcement."
+        cinco_motivos:
+          rotulo: "5 motivos"
+          criterio: "A listicle or enumerated reasons format (e.g. 3, 5 or 7 reasons) explaining why the viewer should act or choose the product."
+        depoimento:
+          rotulo: "Depoimento"
+          criterio: "A testimonial or customer story: a real or portrayed customer narrates their experience, result or transformation."
+        demo_produto:
+          rotulo: "Demo do produto"
+          criterio: "A product demonstration showing the product in use, its interface, mechanism, unboxing or step-by-step operation."
+        antes_depois:
+          rotulo: "Antes e depois"
+          criterio: "A before/after comparison showing a transformation, result, diagnosis or change produced by the product."
+        outro:
+          rotulo: "Outro"
+          criterio: "The format is unclear, mixed, or does not fit any of the specific formats above."
 
-editorial:
-  ativo: true
-  motor: "directo"          # smolagents | directo (smolagents instável c/ Nemotron)
-  modelo: "nvidia/nemotron-3.5-super-vl:free"   # 1M ctx; reasoning desativado no payload
-  max_tokens: 4500          # teto explicito (payload do modo directo)
-  max_passos: 8
-  titulo_capa_fallback: "O MUNDO EM\nMOVIMENTO"
-  subtitulo_capa_fallback: "Sinais diplomáticos, riscos estratégicos e os temas que moldam a agenda internacional."
+    angulo_cash:
+      instrucoes: >
+        Classifique o ângulo dominante no framework CASH (Concept -> Angle ->
+        Style -> Hook). O ângulo é a lente persuasiva, não o formato.
+      opcoes:
+        contrarian:
+          rotulo: "Contrarian"
+          criterio: "Challenges a common belief, conventional wisdom or market consensus; positions the brand against the obvious advice."
+        whistleblower:
+          rotulo: "Whistleblower"
+          criterio: "Exposes a hidden truth, industry secret, scam, cover-up or something 'they don't want you to know'."
+        story:
+          rotulo: "Story"
+          criterio: "A narrative arc with characters, tension and resolution; the persuasion comes from the story itself."
+        dor:
+          rotulo: "Dor"
+          criterio: "Centers on a painful problem, frustration, fear or daily struggle the audience wants to escape."
+        resultado_desejado:
+          rotulo: "Resultado desejado"
+          criterio: "Centers on the desired outcome, dream result or transformed future state rather than the problem."
+        prova_social:
+          rotulo: "Prova social"
+          criterio: "Uses testimonials, reviews, customer count, community, authority-by-crowd or social validation as the main proof."
+        mecanismo_unico:
+          rotulo: "Mecanismo único"
+          criterio: "Explains a proprietary mechanism, unique method, ingredient, technology or 'how it works' that differentiates the offer."
+        comparacao:
+          rotulo: "Comparação"
+          criterio: "Compares the product/brand against alternatives, competitors, old ways or categories, often with explicit contrast."
+        outro:
+          rotulo: "Outro"
+          criterio: "The angle is unclear, mixed, or does not fit any of the specific CASH angles above."
+
+    tipo_hook:
+      instrucoes: >
+        Classifique o tipo de hook verbal/visual dos primeiros segundos.
+        Use o título e a primeira frase como evidência principal.
+      opcoes:
+        pergunta:
+          rotulo: "Pergunta"
+          criterio: "The hook is a direct question to the viewer, often starting with 'você', 'e se', 'por que' or equivalent."
+        afirmacao_polemica:
+          rotulo: "Afirmação polêmica"
+          criterio: "A bold, controversial or counterintuitive statement designed to provoke disagreement or curiosity."
+        numero_dado:
+          rotulo: "Número/dado"
+          criterio: "The hook leads with a specific number, statistic, percentage, price or data point."
+        demo_visual:
+          rotulo: "Demo visual"
+          criterio: "The hook is primarily a visual demonstration of the product, result or mechanism in action."
+        storytelling:
+          rotulo: "Storytelling"
+          criterio: "The hook opens a story or scene with a character, time, place or narrative setup."
+        pov:
+          rotulo: "POV"
+          criterio: "The hook uses POV/second-person immersion ('POV:', 'imagine você', 'quando você...') to put the viewer inside a situation."
+        choque:
+          rotulo: "Choque"
+          criterio: "The hook uses shock, taboo, extreme contrast, fear or a startling image/claim to stop the scroll."
+        outro:
+          rotulo: "Outro"
+          criterio: "The hook is unclear, mixed, or does not fit any of the specific hook types above."
+
+    tema:
+      instrucoes: >
+        Classifique a categoria do suplemento anunciado, não o formato nem o
+        ângulo persuasivo. Identifique o produto dominante no título, corpo e
+        CTA. Em combos/kits, escolha o produto dominante da oferta. Se não for
+        possível identificar um produto do ramo de suplementos, use 'outro'.
+        O ramo é global: de ômega 3 a whey e creatina.
+      opcoes:
+        whey_proteina:
+          rotulo: "Whey/proteína"
+          criterio: "The advertised product is whey protein, another protein powder, protein isolate, blend or a protein-centric offer."
+        creatina:
+          rotulo: "Creatina"
+          criterio: "The advertised product is creatine (monohydrate, creapure or similar), whether pure or the dominant item of a combo."
+        pre_treino:
+          rotulo: "Pré-treino"
+          criterio: "The advertised product is a pre-workout, energy/focus formula for training or a nitric-oxide/pump product."
+        omega3:
+          rotulo: "Ômega 3"
+          criterio: "The advertised product is omega 3, fish oil, EPA/DHA or an essential fatty-acid supplement."
+        vitaminas_minerais:
+          rotulo: "Vitaminas/minerais"
+          criterio: "The advertised product is a multivitamin, vitamin D, magnesium, zinc, electrolyte or other isolated vitamin/mineral."
+        emagrecimento_termogenico:
+          rotulo: "Emagrecimento/termogênico"
+          criterio: "The advertised product is a thermogenic, fat burner, appetite suppressant, detox or weight-loss supplement."
+        ganho_massa_hipercalorico:
+          rotulo: "Ganho de massa/hipercalórico"
+          criterio: "The advertised product is a mass gainer, hypercaloric, weight-gain powder or a product positioned primarily for bulking."
+        recuperacao:
+          rotulo: "Recuperação"
+          criterio: "The advertised product is positioned for recovery: BCAA, glutamine, collagen, joint support, sleep or post-workout recovery."
+        saude_bem_estar:
+          rotulo: "Saúde/bem-estar"
+          criterio: "The advertised product is a general health/wellness supplement that does not fit the specific categories above (e.g. probiotics, adaptogens, immunity)."
+        outro:
+          rotulo: "Outro"
+          criterio: "No supplement product can be identified, or the dominant product does not fit any of the supplement categories above."
+
+limiares:
+  hook:
+    bom_pct: 25.0
+    fraco_pct: 15.0
+    min_impressoes: 5000
+  hold:
+    bom_pct: 30.0
+    fraco_pct: 18.0
+    min_3s_plays: 1000
+  payoff:
+    min_resultados: 30
+    min_cliques_link: 100
+    # Sem thresholds absolutos: Payoff é comparado à mediana da própria conta.
+    bom_ratio_mediana: 0.90
+    fraco_ratio_mediana: 0.50
+  link_ctr:
+    bom_pct: 1.5
+    fraco_pct: 0.8
+  novo_dias: 7
+  fadiga:
+    frequencia_min: 3.0
+    queda_ctr_pct: 30.0
+    gasto_min: 500.0
+  alertas:
+    gasto_relevante_pct: 15.0
+    cpr_ratio_critico: 1.5
 
 email:
-  destino: ""                   # preferir a variável de ambiente EMAIL_DESTINO
-  modo: draft                   # draft | send
+  destino: "yvensyan@gmail.com"      # conta autenticada via OAuth Desktop
+  modo: draft                        # draft | send
   client_secret: "client_secret.json"
   arquivo_credenciais: "gmail_token.json"
-
-# Radar de tendências: interesse de busca no YouTube (Trends API, trendsapi.ai)
-# A chave vive em TRENDSAPI_KEY (env). Free tier: 100 req/mês, séries de 90 dias.
-youtube_trends:
-  geo: "BR"                      # registro: o endpoint do YouTube não aceita regionCode
-  termos_de_interesse: ["geopolítica", "conflito", "sanções", "eleições", "economia"]
-  atualizar_historico_dias: 7    # cache da série por termo
-  top_trends_ttl_horas: 24       # cache do feed ao vivo
-  limite_top_trends: 10
-  janela_variacao_dias: 30       # exibida como "vs. 30 dias"
-
-# Busca dinâmica de vídeos: cada termo com status 'alta' no Radar dispara
-# ytsearch{n} no YouTube (yt-dlp) e a transcrição vira o corpo do artigo.
-youtube_busca:
-  max_videos_total: 8            # teto global por execução (custo/tamanho do PDF)
-  top_n_videos: 3                # quantos vídeos por termo em alta
-  min_views: 1000                # descarta vídeos com poucas visualizações
-  dias_retroativos: 2            # só vídeos publicados nos últimos N dias
-
-cache:
-  ativo: true
-  ttl_dias: 7
-
-limites:
-  max_artigos_por_fonte: 25
-  max_artigos_total: 60
-  delay_segundos: 2.5
-  truncar_chars: 6000
-
-fontes:
-  - nome: "BBC News"
-    url: "http://feeds.bbci.co.uk/news/world/rss.xml"
-    tipo: rss
-    ativo: true
-  - nome: "The Guardian"
-    url: "https://www.theguardian.com/world/rss"
-    tipo: rss
-    ativo: true
-  - nome: "Al Jazeera"
-    url: "https://www.aljazeera.com/xml/rss/all.xml"
-    tipo: rss
-    ativo: true
-  - nome: "UN News"
-    url: "https://news.un.org/feed/subscribe/en/news/all/rss.xml"
-    tipo: rss
-    ativo: true
-  - nome: "Deutsche Welle"
-    url: "https://rss.dw.com/rdf/rss-en-world"
-    tipo: rss
-    ativo: true
-  - nome: "FRANCE 24"
-    url: "https://www.france24.com/en/rss"
-    tipo: rss
-    ativo: true
-  - nome: "The New York Times World"
-    url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
-    tipo: rss
-    ativo: true
-  - nome: "Folha de S.Paulo"
-    url: "https://feeds.folha.uol.com.br/mundo/rss091.xml"
-    tipo: rss
-    ativo: true
-  - nome: "Africanews"
-    url: "https://www.africanews.com/rss/"
-    tipo: rss
-    ativo: true
-  - nome: "Sydney Morning Herald"
-    url: "https://www.smh.com.au/rss/world.xml"
-    tipo: rss
-    ativo: true
-
-  # --- EXPANSÃO ORIENTE MÉDIO ---
-  - nome: "BBC Middle East"
-    url: "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml"
-    tipo: rss
-    ativo: true
-  - nome: "Arab News"
-    url: "https://www.arabnews.com/cat/2/rss.xml"
-    tipo: rss
-    ativo: true
-
-  # --- EXPANSÃO CHINA ---
-  - nome: "SCMP - China"
-    url: "https://www.scmp.com/rss/4/feed"
-    tipo: rss
-    ativo: true
-  - nome: "SCMP - Diplomacy & Defence"
-    url: "http://www.scmp.com/rss/318199/feed"
-    tipo: rss
-    ativo: true
-
-  # --- EXPANSÃO JAPÃO ---
-  - nome: "The Japan Times"
-    url: "https://www.japantimes.co.jp/feed/topstories/"
-    tipo: rss
-    ativo: true
-  - nome: "Nikkei Asia"
-    url: "https://asia.nikkei.com/rss/feed/nar"
-    tipo: rss
-    ativo: true
-
-  # --- EXPANSÃO RÚSSIA ---
-  - nome: "The Moscow Times"
-    url: "https://www.themoscowtimes.com/rss/news"
-    tipo: rss
-    ativo: true
-  - nome: "TASS"
-    url: "http://tass.com/rss/v2.xml"
-    tipo: rss
-    ativo: true
-
-# Categorias temáticas na ORDEM em que aparecem no PDF.
-# criterio_jev em inglês: são as descrições enviadas ao modelo JEV.
-# Taxonomia MECE — Mutually Exclusive, Collectively Exhaustive.
-categorias:
-  conflitos_guerras:
-    nome: "Conflitos e Guerras"
-    rotulo: "CONFLITOS"
-    criterio_jev: "Active armed conflicts, wars, military invasions, terrorism, rebel groups, and violent civil unrest. Focus on physical violence and combat."
-  diplomacia_negociacoes:
-    nome: "Diplomacia e Negociações"
-    rotulo: "DIPLOMACIA"
-    criterio_jev: "Bilateral or multilateral talks, peace negotiations, state visits, treaties, diplomatic expulsions, and summits aimed at resolving disputes."
-  economia_comercio:
-    nome: "Economia e Comércio"
-    rotulo: "ECONOMIA"
-    criterio_jev: "International trade deals, tariffs, economic sanctions, global markets, supply chains, energy crises, and cross-border financial policies."
-  seguranca_defesa:
-    nome: "Segurança e Defesa"
-    rotulo: "DEFESA"
-    criterio_jev: "Military alliances (like NATO), defense budgets, arms races, weapons deals, cybersecurity, espionage, and intelligence operations."
-  organizacoes_multilaterais:
-    nome: "Organizações Multilaterais"
-    rotulo: "MULTILATERAL"
-    criterio_jev: "Activities of the UN, EU, BRICS, G7, WTO, WHO, and global governance summits. Focus on institutional actions rather than bilateral talks."
-  direitos_humanos_migracao:
-    nome: "Direitos Humanos e Migração"
-    rotulo: "DIREITOS HUMANOS"
-    criterio_jev: "Refugee crises, asylum policies, human rights violations, humanitarian aid, international law regarding civilians, and social justice."
-  meio_ambiente_clima:
-    nome: "Meio Ambiente e Clima"
-    rotulo: "CLIMA"
-    criterio_jev: "Climate change summits (COP), international environmental treaties, carbon emissions, cross-border natural disasters, and green energy policies."
-  tecnologia_ciberespaco:
-    nome: "Tecnologia e Ciberespaço"
-    rotulo: "TECNOLOGIA"
-    criterio_jev: "AI regulations, semiconductor supply chains, space exploration, tech decoupling (US vs China), cyber warfare, and digital privacy."
-  brasil_politica:
-    nome: "Brasil"
-    rotulo: "BRASIL"
-    criterio_jev: "Domestic political events, elections, economic policies, or protests specifically within Brazil."
-  politica_internacional_regional:
-    nome: "Política Internacional e Regional"
-    rotulo: "POLÍTICA GLOBAL"
-    criterio_jev: "Internal political events, elections, protests, or leadership changes in foreign countries (excluding Brazil) that have regional or international implications. Do NOT use for Brazilian domestic politics."
-  outros:
-    nome: "Outros"
-    rotulo: "GERAL"
-    criterio_jev: "News mainly about sports, entertainment, culture or lifestyle (including celebrity/travel content), purely domestic news with no international spillover, or any topic not covered by the specific categories."
-
-# Tons do discurso: segunda pergunta JEV, enviada somente para artigos
-# do YouTube (tipo_fonte == 'youtube'); notícias de texto ficam sem tom.
-# Taxonomia profissional fixada em 22/10/2026 (7 opções, sem adicionar/remover).
-tons:
-  neutro_informativo:
-    nome: "Neutro / Informativo"
-    criterio_jev: "Straight news reporting, factual, objective tone, no strong adjectives or emotional language."
-  analitico_tecnico:
-    nome: "Analítico / Técnico"
-    criterio_jev: "In-depth analysis, expert commentary, educational, focusing on explanations and data."
-  critico_oposicao:
-    nome: "Crítico / Oposição"
-    criterio_jev: "Criticism of government, policies, or institutions, highlighting failures, scandals, or investigative findings."
-  nacionalista_estatal:
-    nome: "Nacionalista / Estatal"
-    criterio_jev: "Patriotic tone, justifying state actions, praising national achievements, state-aligned perspective."
-  alarmista_crise:
-    nome: "Alarmista / Crise"
-    criterio_jev: "Fear-inducing language, focusing on chaos, emergencies, threats, or imminent crises."
-  sensacionalista_popular:
-    nome: "Sensacionalista / Popular"
-    criterio_jev: "Colloquial, exaggerated language, focusing on drama, shock value, or emotional manipulation to generate clicks."
-  outros_nao_classificado:
-    nome: "Outros"
-    criterio_jev: "The tone is unclear, mixed, satirical, or does not fit any of the above categories."

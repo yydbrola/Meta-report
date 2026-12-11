@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Orquestrador da suíte de QA do Briefing Diário.
+"""Orquestrador da suíte de QA do relatório de performance Meta Ads.
 
 Fases (cada uma reporta exit-code próprio; artefatos em output/qa/):
-1. Testes de PDF via pypdf sobre a rota mock (rápida, sem rede)
+1. Testes unitários e de PDF via pypdf sobre a rota mock (rápida, sem rede)
    → report.html
-2. (opcional, requires rede) Run real do pipeline com --limit 2
+2. (opcional, requires rede) Run real contra a Meta Ads API
    → report_e2e.html
 3. Validação visual do relatório HTML com Playwright (Chromium headless)
    → report_qa_visual.html + evidencia.png
 
 Uso:
     python run_tests.py           # fases 1 e 3 (mock + visual)
-    python run_tests.py --e2e     # inclui fase 2 (pipeline real, ~3 min)
+    python run_tests.py --e2e     # inclui fase 2 (Meta Ads real, requer token)
 """
 import argparse
 import subprocess
@@ -32,26 +32,26 @@ def _fase(nome, args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Suite QA do Briefing Diário")
+    parser = argparse.ArgumentParser(description="Suite QA do relatório Meta Ads")
     parser.add_argument("--e2e", action="store_true",
-                        help="inclui o run real do pipeline (rede, lento)")
+                        help="inclui o run real contra a Meta Ads API (rede, exige token)")
     args = parser.parse_args()
 
     QA_DIR.mkdir(parents=True, exist_ok=True)
     pytest = [sys.executable, "-m", "pytest"]
     failing = []
 
-    # Fase 1 — integridade do PDF (pypdf, mock determinístico)
-    cod = _fase("FASE 1/3 — Integridade do PDF (pypdf, rota mock)", [
+    # Fase 1 — regras, extração e PDF (mock determinístico, sem rede)
+    cod = _fase("FASE 1/3 — Regras, extração e PDF (mock)", [
         *pytest, "tests", "-m", "not e2e and not qa_report", "-q",
         f"--html={QA_DIR / 'report.html'}", "--self-contained-html",
     ])
     if cod:
         failing.append("fase 1 (PDF)")
 
-    # Fase 2 — pipeline real (opt-in; herda env: OPENROUTER/TRENDSAPI)
+    # Fase 2 — Meta Ads real (opt-in; exige META_ACCESS_TOKEN)
     if args.e2e:
-        cod = _fase("FASE 2/3 — E2E do pipeline real (--limit 2)", [
+        cod = _fase("FASE 2/3 — E2E contra a Meta Ads API", [
             *pytest, "tests", "-m", "e2e", "-q",
             f"--html={QA_DIR / 'report_e2e.html'}", "--self-contained-html",
         ])

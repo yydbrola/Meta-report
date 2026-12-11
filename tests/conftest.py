@@ -1,14 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Fixtures determinísticas para a suíte de QA do Briefing Diário.
+"""Fixtures determinísticas do relatório de performance Meta Ads.
 
-Princípios:
-- Nenhuma chamada de rede: o PDF de teste é construído por
-  pdf_builder.montar_dados() + pdf_template.gerar_relatorio() com dados
-  sintéticos (a mesma rota da produção, sem JEV/resumo/editorial).
-- Zero efeito colateral no estado real: a numeração de edições é lida de
-  `dir_dados` temporário (montar_dados só lê — quem incrementa é gerar()).
-- Sem thumbnails (thumbnail_url ausente → sem download de imagem).
+Nenhuma chamada de rede: o snapshot bruto é sintético, o mapeamento manual
+cobre todos os 10 anúncios e o PDF é gerado pela mesma rota da produção
+(``ads_classifier`` + ``pdf_builder`` + ``pdf_template``).
 """
+from __future__ import annotations
+
 from pathlib import Path
 
 import pytest
@@ -17,168 +15,261 @@ import yaml
 ROOT = Path(__file__).parent.parent
 
 
+def _ad(
+    indice: int,
+    nome: str,
+    campanha: str,
+    spend: float,
+    resultados: float,
+    valor: float,
+    impressoes: float,
+    video_3s: float,
+    thruplays: float,
+    link_clicks: float,
+    criado: str = "2026-10-01T12:00:00+00:00",
+    status: str = "ACTIVE",
+) -> dict:
+    return {
+        "ad_id": f"ad_{indice:02d}",
+        "nome": nome,
+        "status": status,
+        "effective_status": status,
+        "adset_status": "ACTIVE",
+        "criado_em": criado,
+        "campanha": campanha,
+        "adset": "Conjunto principal",
+        "creative_id": f"cr_{indice:02d}",
+        "criativo": {
+            "titulo": nome,
+            "texto": f"Texto sintético do criativo {indice} para o fixture.",
+            "cta": "COMPRE_AGORA",
+        },
+        "metricas": {
+            "gasto": spend,
+            "impressoes": impressoes,
+            "alcance": round(impressoes / 2.5),
+            "frequencia": 2.5,
+            "cliques": round(link_clicks * 1.4),
+            "cliques_link": link_clicks,
+            "resultados": resultados,
+            "valor_compra": valor,
+            "video_3s": video_3s,
+            "thruplays": thruplays,
+            "p50": round(thruplays * 0.92),
+            "tempo_medio": 5.4,
+        },
+        "serie_diaria": [],
+    }
+
+
 @pytest.fixture(scope="session")
-def config():
-    """Config real do projeto (categorias/tons/fontes — nada é mutado)."""
+def config() -> dict:
+    """Config real do projeto (taxonomia/limiares), sem mutação."""
     with open(ROOT / "config.yaml", encoding="utf-8") as arq:
         return yaml.safe_load(arq)
 
 
 @pytest.fixture(scope="session")
-def editorial_teste():
-    """Editorial determinístico (como se o modo directo tivesse respondido)."""
+def mapeamento_teste() -> dict:
+    """Mapeamento manual autoritativo: JEV não é chamado no teste."""
     return {
-        "ativo": True,
-        "titulo_capa": "TESTE DE REGRESSÃO\nDO BRIEFING",
-        "subtitulo_capa": "Fixture determinística da suíte de QA — agenda sintética.",
-        "panorama_geral": [
-            "Parágrafo sintético um da camada editorial para a prova de integração.",
-            "Parágrafo sintético dois, com vocabulário neutro e estrutura estável.",
-        ],
-        "destaques_por_tema": {
-            "conflitos_guerras": "Sentença determinística de destaque do briefing.",
+        "Notícia Urgente — Escândalo": {
+            "formato": "noticia_urgente",
+            "angulo_cash": "whistleblower",
+            "tipo_hook": "pergunta",
+            "tema": "emagrecimento_termogenico",
+            "conceito": "Escândalo exposto em tom de urgência",
         },
-        "analise_narrativas": (
-            "Os canais em destaque são Canais Sinteticos SA, Revista Fixture e "
-            "Times QA. O enquadramento dominante é o de posicionalidade técnica, "
-            "com factualidade predominante nos cortes maiores e minoritária "
-            "no volume total. O debate de economia concentra dois terços das exibições "
-            "auditadas e é conduzido em tom crítico ao plano fiscal, enquanto os "
-            "balões eleitorais usam enquadramento de agenda de campanha."
-        ),
-    }
-
-
-def _artigo_rss(titulo, fonte, tema, url, dias):
-    return {
-        "titulo": titulo,
-        "url": url,
-        "fonte": fonte,
-        "data_publicacao": f"2026-02-{19 + dias:02d}",
-        "texto_extraido": "parágrafo determinístico do fixture. " * 60,
-        "tipo_fonte": "rss",
-        "tema": tema,
-        "tema_confianca": 0.92,
-        "resumo_curto": "Resumo sintético do fixture, frase única e estável.",
-    }
-
-
-def _artigo_video(titulo, canal, tema, tom, probs, url):
-    return {
-        "titulo": titulo,
-        "url": url,
-        "fonte": canal,
-        "data_publicacao": "2026-02-20",
-        "texto_extraido": "fala transcrita determinística do fixture. " * 120,
-        "tipo_fonte": "youtube",
-        "tema": tema,
-        "tema_confianca": 0.78,
-        "resumo_curto": (
-            "Resumo sintético do vídeo do fixture com duas frases. " * 4
-        ) + "Corte final do resumo auditado.",
-        "canal": canal,
-        "views": 40123,
-        "likes": 933,
-        "engajamento_pct": 2.3,
-        "tom": tom,
-        "tom_confianca": 0.71,
-        "tom_probabilidades": probs,
-        "tom_forcado": False,
-        "termo_busca": "economia",
-        "thumbnail_url": None,
-        "pull_quote": "Cotação determinística extraída do transcrição do fixture.",
+        "Depoimento — Cliente real": {
+            "formato": "depoimento",
+            "angulo_cash": "prova_social",
+            "tipo_hook": "storytelling",
+            "tema": "whey_proteina",
+            "conceito": "Cliente conta a transformação",
+        },
+        "Resposta Story V2": {
+            "formato": "resposta_story",
+            "angulo_cash": "story",
+            "tipo_hook": "storytelling",
+            "tema": "creatina",
+            "conceito": "Resposta a story com narrativa",
+        },
+        "Avaliação V1": {
+            "formato": "avaliacao_zero_estrelas",
+            "angulo_cash": "contrarian",
+            "tipo_hook": "afirmacao_polemica",
+            "tema": "omega3",
+            "conceito": "Avaliação negativa como prova",
+        },
+        "Resposta Story V1": {
+            "formato": "resposta_story",
+            "angulo_cash": "dor",
+            "tipo_hook": "pergunta",
+            "tema": "vitaminas_minerais",
+            "conceito": "Dor respondida em story",
+        },
+        "Demo Produto": {
+            "formato": "demo_produto",
+            "angulo_cash": "mecanismo_unico",
+            "tipo_hook": "demo_visual",
+            "tema": "pre_treino",
+            "conceito": "Demonstração do mecanismo",
+        },
+        "Cinco Motivos": {
+            "formato": "cinco_motivos",
+            "angulo_cash": "comparacao",
+            "tipo_hook": "numero_dado",
+            "tema": "ganho_massa_hipercalorico",
+            "conceito": "Lista de motivos com comparação",
+        },
+        "Avaliação V2": {
+            "formato": "avaliacao_zero_estrelas",
+            "angulo_cash": "contrarian",
+            "tipo_hook": "choque",
+            "tema": "recuperacao",
+            "conceito": "Avaliação chocante para quebrar objeção",
+        },
+        "Antes e Depois": {
+            "formato": "antes_depois",
+            "angulo_cash": "resultado_desejado",
+            "tipo_hook": "demo_visual",
+            "tema": "saude_bem_estar",
+            "conceito": "Transformação visual",
+        },
+        "Outro — Institucional": {
+            "formato": "outro",
+            "angulo_cash": "outro",
+            "tipo_hook": "outro",
+            "tema": "outro",
+            "conceito": "Conteúdo institucional não classificado",
+        },
     }
 
 
 @pytest.fixture(scope="session")
-def artigos_teste():
-    """3 artigos: 2 RSS + 1 vídeo (cache total, rede zero)."""
-    return [
-        _artigo_rss(
-            "Órgãos do ISS emitem parecer conjunto sobre sanções comerciais",
-            "Fonte Fixture Mundial", "conflitos_guerras",
-            "https://fixture.example/parecer-conjunto", 1,
-        ),
-        _artigo_rss(
-            "Acordo bilateral avança após rodada de negociações técnicas",
-            "Diário Fixture", "diplomacia_negociacoes",
-            "https://fixture.example/acordo-bilateral", 2,
-        ),
-        _artigo_video(
-            "ECONOMIA 2026: câmara aprova plano e opositores criticam",
-            "Canais Sinteticos SA", "economia_comercio", "critico_oposicao",
-            {"critico_oposicao": 0.71, "neutro_informativo": 0.21},
-            "https://www.youtube.com/watch?v=FIXT0000000",
-        ),
+def bruto_teste() -> dict:
+    """Snapshot bruto com 10 anúncios e totais fechados."""
+    anuncios = [
+        _ad(1, "Notícia Urgente — Escândalo", "Aquisição Fria", 3100, 100, 7400, 140000, 40600, 15428, 1400),
+        _ad(2, "Depoimento — Cliente real", "Remarketing", 2700, 90, 6800, 120000, 33600, 12930, 1000),
+        _ad(3, "Resposta Story V2", "Aquisição Fria", 2400, 72, 5800, 110000, 29700, 10838, 950),
+        _ad(4, "Avaliação V1", "Remarketing", 2100, 60, 4700, 95000, 24700, 8767, 800),
+        _ad(5, "Resposta Story V1", "Aquisição Fria", 1800, 48, 3800, 85000, 21250, 7438, 700),
+        _ad(6, "Demo Produto", "Lançamento", 1500, 30, 3200, 70000, 19600, 6760, 600),
+        _ad(7, "Cinco Motivos", "Aquisição Fria", 1200, 17, 1800, 60000, 16200, 5425, 450),
+        _ad(8, "Avaliação V2", "Remarketing", 1000, 20, 2600, 50000, 14500, 5290, 300),
+        _ad(9, "Antes e Depois", "Remarketing", 800, 23, 2500, 40000, 10400, 3584, 250),
+        _ad(10, "Outro — Institucional", "Institucional", 500, 5, 1880, 20000, 2950, 590, 170),
     ]
-
-
-@pytest.fixture(scope="session")
-def radar_teste():
-    """Radar com séries de 14 pontos para os sparklines (sem rede)."""
-    series = {}
-    termos = []
-    for i, termo in enumerate(("geopolítica", "economia", "eleições")):
-        pontos = [{"date": f"2026-02-{9 + j:02d}", "value": float(10 + j * 2 + i)}
-                  for j in range(14)]
-        series[termo] = pontos
-        termos.append({
-            "termo": termo,
-            "indice_atual": 10 + 13 * 2 + i,
-            "variacao": f"+{1200 - i * 171}%",
-            "periodo": "7 dias",
-            "status": "alta",
-        })
     return {
-        "top_trends": list(series.keys()),
-        "termos": termos,
-        "series": series,
-        "texto_analise": (
-            "Economia combina índice alto com aceleração expressiva; eleições "
-            "cresce a partir de uma base baixa. Leitura sintética determinística "
-            "do fixture para a prova de integração do painel de tendências."
-        ),
+        "meta": {
+            "conta_nome": "Conta Fixture",
+            "conta_id": "act_000000000000",
+            "moeda": "R$",
+            "periodo_atual": "04/12/2026 a 10/12/2026",
+            "periodo_anterior": "27/11/2026 a 03/12/2026",
+            "data_geracao": "2026-12-11T09:00:00+00:00",
+        },
+        "periodo": {
+            "desde": "2026-12-04",
+            "ate": "2026-12-10",
+            "dias": 7,
+            "anterior": {
+                "desde": "2026-11-27",
+                "ate": "2026-12-03",
+                "label": "27/11/2026 a 03/12/2026",
+            },
+        },
+        "anuncios": anuncios,
+        "totais": {
+            "gasto": 17100,
+            "impressoes": 790000,
+            "cliques_link": 6620,
+            "resultados": 465,
+            "valor_compra": 40480,
+            "video_3s": 213500,
+            "thruplays": 77050,
+            "hook_pct": 27.0,
+            "hold_pct": 36.1,
+            "payoff_pct": 7.0,
+            "link_ctr_pct": 0.8,
+            "cpr": 36.77,
+            "roas": 2.37,
+        },
+        "coletado_em": "2026-12-11T09:00:00+00:00",
+        "avisos": [],
     }
 
 
 @pytest.fixture(scope="session")
-def estatisticas_teste():
+def bruto_anterior_teste() -> dict:
+    """Período anterior de mesmo tamanho (totais apenas)."""
     return {
-        "artigos": 3,
-        "com_tema_especifico": 3,
-        "com_resumo": 3,
-        "em_cache": 0,
-        "videos_youtube": 1,
-        "custo_classificacao_usd": 0.0,
-        "custo_resumo_usd": 0.0,
-        "custo_editorial_usd": 0.0,
-        "custo_total_usd": 0.0,
+        "meta": {
+            "conta_nome": "Conta Fixture",
+            "conta_id": "act_000000000000",
+            "moeda": "R$",
+            "periodo_atual": "27/11/2026 a 03/12/2026",
+            "periodo_anterior": "20/11/2026 a 26/11/2026",
+        },
+        "periodo": {
+            "desde": "2026-11-27",
+            "ate": "2026-12-03",
+            "dias": 7,
+            "anterior": {
+                "desde": "2026-11-20",
+                "ate": "2026-11-26",
+                "label": "20/11/2026 a 26/11/2026",
+            },
+        },
+        "anuncios": [],
+        "totais": {
+            "gasto": 14000,
+            "resultados": 350,
+            "valor_compra": 29355,
+            "impressoes": 700000,
+            "video_3s": 175000,
+            "thruplays": 63000,
+            "cliques_link": 5200,
+        },
     }
+
+
+@pytest.fixture(scope="session")
+def snapshot_teste(config, bruto_teste, bruto_anterior_teste, mapeamento_teste):
+    """Snapshot final determinístico (sem rede/JEV)."""
+    from modules import ads_classifier
+
+    return ads_classifier.classificar_snapshot(
+        bruto_teste,
+        config,
+        api_key=None,
+        cache={},
+        mapeamento=mapeamento_teste,
+        anterior=bruto_anterior_teste,
+        data_geracao="2026-12-11T09:00:00+00:00",
+    )
 
 
 @pytest.fixture(scope="session")
 def _pasta_sessao(tmp_path_factory):
-    """Diretório da sessão: PDF + edicao.json próprios dos testes."""
-    pasta = tmp_path_factory.mktemp("qa_briefing")
+    pasta = tmp_path_factory.mktemp("qa_ads")
     (pasta / "edicao.json").write_text('{"proxima": 7}', encoding="utf-8")
     return pasta
 
 
 @pytest.fixture(scope="session")
-def pdf_de_teste(_pasta_sessao, config, editorial_teste, artigos_teste,
-                 radar_teste, estatisticas_teste):
-    """Constrói o PDF da prova UMA vez por sessão; devolve (dict dados, caminho).
-
-    Rota exata da produção — montar_dados() + gerar_relatorio() — sem as
-    camadas que tocam a rede (JEV/sumário/editorial LLM/Trends/YouTube).
-    """
+def pdf_de_teste(_pasta_sessao, config, snapshot_teste):
+    """Constrói o PDF da prova UMA vez por sessão."""
     from modules import pdf_builder, pdf_template
 
     dados = pdf_builder.montar_dados(
-        artigos_teste, config, editorial_teste, "20/02/2026",
-        dir_dados=str(_pasta_sessao), radar_tendencias=radar_teste,
-        estatisticas=estatisticas_teste, dir_saida=str(_pasta_sessao),
+        snapshot=snapshot_teste,
+        config=config,
+        data_execucao="2026-12-11",
+        dir_dados=str(_pasta_sessao),
+        estatisticas=snapshot_teste.get("telemetria"),
     )
-    caminho = _pasta_sessao / "prova_briefing.pdf"
+    caminho = _pasta_sessao / "prova_ads.pdf"
     pdf_template.gerar_relatorio(dados, str(caminho))
-    return {"dados": dados, "pdf": caminho}
+    return {"dados": dados, "snapshot": snapshot_teste, "pdf": caminho}
